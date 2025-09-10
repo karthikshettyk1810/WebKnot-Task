@@ -1,0 +1,68 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Top Active Students</title>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 20px; }
+        table { border-collapse: collapse; width: 100%; margin-top: 20px; }
+        th, td { border: 1px solid #ddd; padding: 12px; text-align: left; }
+        th { background-color: #f2f2f2; }
+        .header { background-color: #4CAF50; color: white; padding: 15px; margin-bottom: 20px; }
+        .stats { display: inline-block; margin-right: 20px; padding: 5px 10px; background: #e8f5e8; border-radius: 5px; }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>📊 Top Active Students Report</h1>
+        <p>Students ranked by total activity (registrations + attendance)</p>
+    </div>
+    
+    <table>
+        <thead>
+            <tr>
+                <th>Rank</th>
+                <th>Student Name</th>
+                <th>Roll No</th>
+                <th>Email</th>
+                <th>College</th>
+                <th>Registrations</th>
+                <th>Attended</th>
+                <th>Total Activity</th>
+            </tr>
+        </thead>
+        <tbody>
+            <!-- This would be populated with dynamic data -->
+            <tr><td colspan="8">Data will be populated via API call</td></tr>
+        </tbody>
+    </table>
+    
+    <script>
+        // Fetch and display top active students
+        fetch('/api/reports/top-active-students/')
+            .then(response => response.json())
+            .then(data => {
+                const tbody = document.querySelector('tbody');
+                tbody.innerHTML = '';
+                
+                data.forEach((student, index) => {
+                    const row = document.createElement('tr');
+                    row.innerHTML = `
+                        <td><strong>${index + 1}</strong></td>
+                        <td>${student.name}</td>
+                        <td>${student.roll_no}</td>
+                        <td>${student.email}</td>
+                        <td>College ID: ${student.college}</td>
+                        <td><span class="stats">${student.registrations_count}</span></td>
+                        <td><span class="stats">${student.attended_count}</span></td>
+                        <td><strong>${student.total_activity}</strong></td>
+                    `;
+                    tbody.appendChild(row);
+                });
+            })
+            .catch(error => {
+                console.error('Error:', error);
+                document.querySelector('tbody').innerHTML = '<tr><td colspan="8">Error loading data</td></tr>';
+            });
+    </script>
+</body>
+</html>

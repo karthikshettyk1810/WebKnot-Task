@@ -1,0 +1,72 @@
+{% extends "admin/base_site.html" %}
+{% load static %}
+
+{% block title %}AI Event Analysis | {{ block.super }}{% endblock %}
+
+{% block content %}
+<div class="content-wrapper">
+  <div class="module">
+    <h2><i class="fas fa-robot"></i> AI Mode — Gemini Event Summary</h2>
+    <div style="padding: 1.5rem;">
+      <p style="color: #6b7280; margin-bottom: 1rem;">Click the button below to generate an AI-assisted summary of all events, registrations, attendance, and feedback insights.</p>
+      <button id="generate-ai" class="button" style="display: inline-flex; align-items: center; gap: .5rem;">
+        <i class="fas fa-wand-magic-sparkles"></i>
+        Generate AI Summary
+      </button>
+      <span id="ai-status" style="margin-left: 1rem; color: #6b7280; display: none;">Generating summary…</span>
+    </div>
+  </div>
+
+  <div class="module" id="ai-result" style="display: none;">
+    <h2><i class="fas fa-file-alt"></i> Summary</h2>
+    <div id="ai-summary" style="padding: 1.5rem; white-space: pre-wrap; font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, 'Liberation Mono', 'Courier New', monospace;"></div>
+  </div>
+</div>
+
+<script>
+  const btn = document.getElementById('generate-ai');
+  const statusEl = document.getElementById('ai-status');
+  const resultBox = document.getElementById('ai-result');
+  const summaryEl = document.getElementById('ai-summary');
+
+  btn.addEventListener('click', async () => {
+    try {
+      statusEl.style.display = 'inline';
+      btn.disabled = true;
+      btn.textContent = 'Generating…';
+
+      const res = await fetch(window.location.pathname, {
+        method: 'POST',
+        headers: {
+          'X-Requested-With': 'XMLHttpRequest',
+          'Content-Type': 'application/json',
+          'X-CSRFToken': getCookie('csrftoken')
+        },
+        body: JSON.stringify({ action: 'generate' })
+      });
+
+      const data = await res.json();
+      if (!data.success) {
+        throw new Error(data.error || 'AI generation failed');
+      }
+
+      resultBox.style.display = 'block';
+      summaryEl.textContent = data.summary;
+      summaryEl.scrollIntoView({ behavior: 'smooth' });
+    } catch (err) {
+      alert('Error: ' + err.message);
+    } finally {
+      statusEl.style.display = 'none';
+      btn.disabled = false;
+      btn.textContent = 'Generate AI Summary';
+    }
+  });
+
+  function getCookie(name) {
+    const value = `; ${document.cookie}`;
+    const parts = value.split(`; ${name}=`);
+    if (parts.length === 2) return parts.pop().split(';').shift();
+  }
+</script>
+{% endblock %}
+

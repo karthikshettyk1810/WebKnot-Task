@@ -1,0 +1,255 @@
+{% extends "admin/base_site.html" %}
+{% load i18n static %}
+
+{% block title %}Dashboard | Campus Event Management{% endblock %}
+
+{% block content %}
+<div class="content-wrapper">
+    <!-- Dashboard Statistics Cards -->
+<div class="dashboard-stats" style="margin-top: 0.5rem;">
+        <div class="stat-card">
+            <i class="fas fa-calendar-alt"></i>
+            <h3 id="total-events">{{ total_events|default:0 }}</h3>
+            <p>Total Events</p>
+        </div>
+        <div class="stat-card success">
+            <i class="fas fa-users"></i>
+            <h3 id="total-students">{{ total_students|default:0 }}</h3>
+            <p>Registered Students</p>
+        </div>
+        <div class="stat-card warning">
+            <i class="fas fa-ticket-alt"></i>
+            <h3 id="total-registrations">{{ total_registrations|default:0 }}</h3>
+            <p>Event Registrations</p>
+        </div>
+        <div class="stat-card danger">
+            <i class="fas fa-star"></i>
+            <h3 id="total-feedback">{{ total_feedback|default:0 }}</h3>
+            <p>Feedback Received</p>
+        </div>
+    </div>
+
+    <!-- Quick Actions -->
+    <div class="module">
+        <h2><i class="fas fa-bolt"></i> Quick Actions</h2>
+        <div style="padding: 1rem; display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 0.75rem;">
+            <a href="{% url 'admin:events_event_add' %}" class="button" style="text-align: center; padding: 1rem; justify-content: center;">
+                <i class="fas fa-plus"></i>
+                Add Event
+            </a>
+            <a href="{% url 'admin:events_student_changelist' %}" class="button success" style="text-align: center; padding: 1rem; justify-content: center;">
+                <i class="fas fa-users"></i>
+                Students
+            </a>
+            <a href="{% url 'admin:events_feedback_changelist' %}" class="button warning" style="text-align: center; padding: 1rem; justify-content: center;">
+                <i class="fas fa-comments"></i>
+                Feedback
+            </a>
+            <a href="#" onclick="loadTopActiveStudents()" class="button danger" style="text-align: center; padding: 1rem; justify-content: center;">
+                <i class="fas fa-trophy"></i>
+                Top Students
+            </a>
+            <a href="{% url 'admin_ai_summary' %}" class="button ai-mode" style="text-align: center; padding: 1rem; justify-content: center; background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; font-weight: 500; box-shadow: 0 4px 8px rgba(102, 126, 234, 0.3);">
+                <i class="fas fa-robot"></i>
+                AI Mode
+            </a>
+        </div>
+    </div>
+
+    <!-- Recent Activity -->
+    <div class="module">
+        <h2><i class="fas fa-clock"></i> Recent Events</h2>
+        <table>
+            <thead>
+                <tr>
+                    <th>Event Name</th>
+                    <th>Type</th>
+                    <th>College</th>
+                    <th>Date</th>
+                    <th>Registrations</th>
+                    <th>Status</th>
+                </tr>
+            </thead>
+            <tbody id="recent-events">
+                <tr>
+                    <td colspan="6" style="text-align: center; padding: 2rem; color: #666;">
+                        <i class="fas fa-spinner fa-spin"></i> Loading recent events...
+                    </td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+
+    <!-- Top Active Students -->
+    <div class="module" id="top-students-module" style="display: none;">
+        <h2><i class="fas fa-trophy"></i> Top Active Students</h2>
+        <table>
+            <thead>
+                <tr>
+                    <th>Rank</th>
+                    <th>Student Name</th>
+                    <th>Roll Number</th>
+                    <th>College</th>
+                    <th>Registrations</th>
+                    <th>Attendance</th>
+                    <th>Total Activity</th>
+                </tr>
+            </thead>
+            <tbody id="top-students-body">
+                <!-- Content loaded via JavaScript -->
+            </tbody>
+        </table>
+    </div>
+
+    <!-- Recent Feedback -->
+    <div class="module">
+        <h2><i class="fas fa-star"></i> Recent Feedback</h2>
+        <table>
+            <thead>
+                <tr>
+                    <th>Event</th>
+                    <th>Student</th>
+                    <th>Rating</th>
+                    <th>Comments</th>
+                    <th>Date</th>
+                </tr>
+            </thead>
+            <tbody id="recent-feedback">
+                <tr>
+                    <td colspan="5" style="text-align: center; padding: 2rem; color: #666;">
+                        <i class="fas fa-spinner fa-spin"></i> Loading recent feedback...
+                    </td>
+                </tr>
+            </tbody>
+        </table>
+    </div>
+</div>
+
+<script>
+// Load dashboard data
+document.addEventListener('DOMContentLoaded', function() {
+    loadDashboardStats();
+    loadRecentEvents();
+    loadRecentFeedback();
+});
+
+function loadDashboardStats() {
+    // Load statistics from various endpoints
+    Promise.all([
+        fetch('/api/events/').then(r => r.json()),
+        fetch('/api/reports/top-active-students/').then(r => r.json()),
+        fetch('/api/feedback/').then(r => r.json())
+    ]).then(([events, students, feedback]) => {
+        document.getElementById('total-events').textContent = events.count || events.length || 0;
+        document.getElementById('total-students').textContent = students.length || 0;
+        document.getElementById('total-feedback').textContent = feedback.count || feedback.length || 0;
+        
+        // Calculate total registrations (would need separate endpoint)
+        fetch('/api/registrations/').then(r => r.json()).then(registrations => {
+            document.getElementById('total-registrations').textContent = registrations.length || 0;
+        }).catch(e => {
+            document.getElementById('total-registrations').textContent = 'N/A';
+        });
+    }).catch(error => {
+        console.error('Error loading dashboard stats:', error);
+    });
+}
+
+function loadRecentEvents() {
+    fetch('/api/events/')
+        .then(response => response.json())
+        .then(data => {
+            const tbody = document.getElementById('recent-events');
+            const events = data.results || data;
+            
+            if (events.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="6" style="text-align: center; padding: 2rem; color: #666;">No events found</td></tr>';
+                return;
+            }
+            
+            tbody.innerHTML = events.slice(0, 5).map(event => `
+                <tr>
+                    <td><strong>${event.title}</strong></td>
+                <td><span style="background: #f0f9ff; color: #0284c7; padding: 0.25rem 0.75rem; border-radius: 20px; font-size: 0.8rem; font-weight: 500;">${event.event_type}</span></td>
+                    <td>College ${event.college}</td>
+                    <td>${new Date(event.start_time).toLocaleDateString()}</td>
+                    <td><span style="background: #f0fdf4; color: #16a34a; padding: 0.25rem 0.75rem; border-radius: 20px; font-size: 0.8rem; font-weight: 500;">Active</span></td>
+                    <td><span style="background: #fef3c7; color: #d97706; padding: 0.25rem 0.75rem; border-radius: 20px; font-size: 0.8rem; font-weight: 500;">Upcoming</span></td>
+                </tr>
+            `).join('');
+        })
+        .catch(error => {
+            console.error('Error loading recent events:', error);
+            document.getElementById('recent-events').innerHTML = '<tr><td colspan="6" style="text-align: center; padding: 2rem; color: #f44336;">Error loading events</td></tr>';
+        });
+}
+
+function loadRecentFeedback() {
+    fetch('/api/feedback/')
+        .then(response => response.json())
+        .then(data => {
+            const tbody = document.getElementById('recent-feedback');
+            const feedback = data.results || data;
+            
+            if (feedback.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="5" style="text-align: center; padding: 2rem; color: #666;">No feedback found</td></tr>';
+                return;
+            }
+            
+            tbody.innerHTML = feedback.slice(0, 5).map(fb => {
+                const stars = '★'.repeat(fb.rating) + '☆'.repeat(5 - fb.rating);
+                const shortComments = fb.comments ? (fb.comments.length > 50 ? fb.comments.substr(0, 50) + '...' : fb.comments) : 'No comments';
+                
+                return `
+                    <tr>
+                        <td>Registration ${fb.registration}</td>
+                        <td>Student</td>
+                        <td><span style="color: #ff9800; font-size: 1.2rem;">${stars}</span> (${fb.rating}/5)</td>
+                        <td>${shortComments}</td>
+                        <td>Recently</td>
+                    </tr>
+                `;
+            }).join('');
+        })
+        .catch(error => {
+            console.error('Error loading recent feedback:', error);
+            document.getElementById('recent-feedback').innerHTML = '<tr><td colspan="5" style="text-align: center; padding: 2rem; color: #f44336;">Error loading feedback</td></tr>';
+        });
+}
+
+function loadTopActiveStudents() {
+    const module = document.getElementById('top-students-module');
+    const tbody = document.getElementById('top-students-body');
+    
+    module.style.display = 'block';
+    tbody.innerHTML = '<tr><td colspan="7" style="text-align: center; padding: 2rem; color: #666;"><i class="fas fa-spinner fa-spin"></i> Loading top students...</td></tr>';
+    
+    fetch('/api/reports/top-active-students/')
+        .then(response => response.json())
+        .then(students => {
+            tbody.innerHTML = students.map((student, index) => {
+                const rankIcon = index === 0 ? '🥇' : index === 1 ? '🥈' : index === 2 ? '🥉' : `${index + 1}.`;
+                
+                return `
+                    <tr style="${index < 3 ? 'background: #fafbfc; border-left: 3px solid #3b82f6;' : ''}">
+                        <td style="font-size: 1.1rem;">${rankIcon}</td>
+                        <td><strong>${student.name}</strong></td>
+                        <td><code style="background: #f9fafb; padding: 0.3rem 0.6rem; border-radius: 4px; font-size: 0.85rem; color: #6b7280; font-weight: 500;">${student.roll_no}</code></td>
+                        <td>College ${student.college}</td>
+                        <td><span style="background: #f0f9ff; color: #0284c7; padding: 0.25rem 0.75rem; border-radius: 20px; font-size: 0.8rem; font-weight: 500;">${student.registrations_count}</span></td>
+                        <td><span style="background: #f0fdf4; color: #16a34a; padding: 0.25rem 0.75rem; border-radius: 20px; font-size: 0.8rem; font-weight: 500;">${student.attended_count}</span></td>
+                        <td><strong style="color: #374151; font-size: 1.1rem;">${student.total_activity}</strong></td>
+                    </tr>
+                `;
+            }).join('');
+            
+            // Scroll to the module
+            module.scrollIntoView({ behavior: 'smooth' });
+        })
+        .catch(error => {
+            console.error('Error loading top students:', error);
+            tbody.innerHTML = '<tr><td colspan="7" style="text-align: center; padding: 2rem; color: #f44336;">Error loading students</td></tr>';
+        });
+}
+</script>
+{% endblock %}

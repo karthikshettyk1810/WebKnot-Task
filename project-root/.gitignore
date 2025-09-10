@@ -1,0 +1,29 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.env
+env/
+venv/
+.env.*
+.DS_Store
+
+# Node/React
+node_modules/
+.build/
+dist/
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# IDEs
+.vscode/
+.idea/
+
+# Django
+/staticfiles/
+/media/
+
+# Misc
+*.sqlite3
